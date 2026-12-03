@@ -102,6 +102,35 @@ describe('plugin-market-check', () => {
     expect(inferPluginRuntimeCompatibility(subPackagePeerManifest, '0.1.0-rc.9').isCompatible).toBe(true)
   })
 
+  it('compares only the runtime packages with the runtime version', () => {
+    // A plugin that pins library peers of its own (@deepseek-ai/cordis 4.0.5-alpha.1,
+    // @deepseek-ai/schemastery 3.18.5-alpha.1) stays compatible: neither version
+    // line is the runtime's, so neither may be compared with it.
+    const libraryPeerManifest: NpmPackageManifest = {
+      name: 'dsh-superagent-prototype',
+      version: '0.1.0',
+      engines: { dsh: '^0.2.1-alpha.2' },
+      peerDependencies: {
+        '@deepseek-ai/dsh-agent': '^0.2.1-alpha.2',
+        '@deepseek-ai/cordis': '4.0.5-alpha.1',
+        '@deepseek-ai/schemastery': '3.18.5-alpha.1'
+      }
+    }
+    expect(inferPluginRuntimeCompatibility(libraryPeerManifest, '0.2.1-rc.3').isCompatible).toBe(true)
+
+    // A runtime peer the runtime does not satisfy is still a mismatch, whatever
+    // library peers the same manifest carries.
+    const runtimePeerManifest: NpmPackageManifest = {
+      name: 'legacy-plugin',
+      version: '1.0.0',
+      peerDependencies: {
+        '@deepseek-ai/dsh-agent': '^0.1.0',
+        '@deepseek-ai/schemastery': '3.18.5-alpha.1'
+      }
+    }
+    expect(inferPluginRuntimeCompatibility(runtimePeerManifest, '0.2.1-rc.3').isCompatible).toBe(false)
+  })
+
   it('evaluates plugin market compatibility for upgrade candidates', async () => {
     const mockManifest: NpmPackageManifest = {
       name: 'test-plugin',

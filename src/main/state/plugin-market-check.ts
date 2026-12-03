@@ -320,16 +320,30 @@ export function clearManifestCache(): void {
 }
 
 /**
+ * Whether a peer names the DSH runtime itself.
+ *
+ * Only `@deepseek-ai/dsh` and `@deepseek-ai/dsh-*` share the runtime's version
+ * line, so only they can be compared with a runtime version. The other
+ * `@deepseek-ai/*` packages — cordis, schemastery, cordis-plugin-* — carry
+ * their own version lines, and comparing one of them with the runtime version
+ * rejects every plugin that pins it. The Harness applies the same rule in
+ * `evaluatePluginCompatibility` (`@deepseek-ai/dsh-app-boot`).
+ */
+function isRuntimePeer(name: string): boolean {
+  return name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-')
+}
+
+/**
  * Inspect whether a remote manifest is compatible with current DSH runtime.
  */
 export function inferPluginRuntimeCompatibility(
   manifest: NpmPackageManifest,
   currentRuntimeVersion: string
 ): { isCompatible: boolean; reason?: string } {
-  // 1. Check peerDependencies for @deepseek-ai/* packages (e.g. @deepseek-ai/dsh, @deepseek-ai/dsh-agent, etc.)
+  // 1. Check peerDependencies for the DSH runtime packages (e.g. @deepseek-ai/dsh, @deepseek-ai/dsh-agent, etc.)
   const peers = manifest.peerDependencies ?? {}
   for (const [peerPkg, peerRange] of Object.entries(peers)) {
-    if (peerPkg.startsWith('@deepseek-ai/') && peerPkg !== '@deepseek-ai/cordis') {
+    if (peerPkg.startsWith('@deepseek-ai/') && isRuntimePeer(peerPkg)) {
       if (peerRange && !satisfiesRange(currentRuntimeVersion, peerRange)) {
         return {
           isCompatible: false,
